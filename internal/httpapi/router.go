@@ -28,6 +28,8 @@ func NewRouter(rooms *room.Service) *gin.Engine {
 		api.POST("/rooms/:roomId/leave", h.leaveRoom)
 	}
 
+	registerFrontend(engine)
+
 	engine.NoRoute(func(c *gin.Context) {
 		writeError(c, http.StatusNotFound, "NOT_FOUND", "route not found")
 	})

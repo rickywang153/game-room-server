@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -260,5 +261,58 @@ func TestHealthAndRouting(t *testing.T) {
 	rec = performJSON(t, engine, http.MethodPost, "/healthz", nil)
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("wrong method status = %d, want 405; body = %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestEmbeddedFrontend(t *testing.T) {
+	engine := NewRouter(room.NewService())
+
+	tests := []struct {
+		name        string
+		path        string
+		contentType string
+		contains    string
+	}{
+		{
+			name:        "index page",
+			path:        "/",
+			contentType: "text/html; charset=utf-8",
+			contains:    `id="createForm"`,
+		},
+		{
+			name:        "javascript",
+			path:        "/assets/app.js",
+			contentType: "text/javascript; charset=utf-8",
+			contains:    "/api/v1/rooms",
+		},
+		{
+			name:        "styles",
+			path:        "/assets/styles.css",
+			contentType: "text/css; charset=utf-8",
+			contains:    "--accent:",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := performJSON(t, engine, http.MethodGet, tt.path, nil)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200; body = %s", rec.Code, rec.Body.String())
+			}
+			if got := rec.Header().Get("Content-Type"); got != tt.contentType {
+				t.Errorf("Content-Type = %q, want %q", got, tt.contentType)
+			}
+			if !strings.Contains(rec.Body.String(), tt.contains) {
+				t.Errorf("body does not contain %q", tt.contains)
+			}
+			if rec.Header().Get("Content-Security-Policy") == "" {
+				t.Error("Content-Security-Policy header is missing")
+			}
+		})
+	}
+
+	rec := performJSON(t, engine, http.MethodGet, "/assets/missing.js", nil)
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("unknown asset status = %d, want 404", rec.Code)
 	}
 }

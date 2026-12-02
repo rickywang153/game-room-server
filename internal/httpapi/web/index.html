@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="RoomUp 游戏房间控制台：创建房间、邀请队友、实时查看成员。">
+  <title>RoomUp · 游戏房间控制台</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <div class="atmosphere" aria-hidden="true">
+    <span class="glow glow-one"></span>
+    <span class="glow glow-two"></span>
+    <span class="grid"></span>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="RoomUp 首页">
+      <span class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 18V8.5L12 4l7 4.5V18l-7 3-7-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M9 10.5h6M9 14h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="brand-name">ROOM<span>UP</span></span>
+      <span class="brand-tag">GAME LOBBY</span>
+    </a>
+
+    <div class="server-pill" id="serverPill" data-state="checking">
+      <span class="server-dot"></span>
+      <span id="serverLabel">连接中</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="view landing-view" id="landingView">
+      <div class="hero">
+        <p class="eyebrow"><span></span> GO + GIN · 并发安全</p>
+        <h1>开一局，<br><em>等朋友进来。</em></h1>
+        <p class="lede">
+          创建房间，把房间码发给队友。服务端用每个房间独立的
+          <code>RWMutex</code> 守住容量，多个人同时点加入也不会超员。
+        </p>
+
+        <div class="hero-stats" aria-label="技术特点">
+          <div>
+            <strong>2–8</strong>
+            <span>房间容量</span>
+          </div>
+          <div>
+            <strong>3s</strong>
+            <span>自动同步</span>
+          </div>
+          <div>
+            <strong>1</strong>
+            <span>二进制部署</span>
+          </div>
+        </div>
+
+        <div class="flow-note">
+          <span class="flow-index">01</span>
+          <span>创建房间</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-index">02</span>
+          <span>分享房间码</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-index">03</span>
+          <span>队友加入</span>
+        </div>
+      </div>
+
+      <div class="entry-grid">
+        <article class="panel create-panel">
+          <div class="panel-heading">
+            <span class="panel-icon">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <div>
+              <p class="panel-kicker">CREATE A ROOM</p>
+              <h2>创建房间</h2>
+            </div>
+            <span class="step-chip">房主自动入房</span>
+          </div>
+
+          <form id="createForm" autocomplete="off">
+            <div class="field">
+              <label for="createName">你的昵称</label>
+              <input id="createName" name="createName" type="text" maxlength="32" placeholder="例如：Alice" required>
+            </div>
+
+            <div class="field">
+              <label for="roomName">房间名称</label>
+              <input id="roomName" name="roomName" type="text" maxlength="64" value="周末开黑房" required>
+            </div>
+
+            <fieldset class="field">
+              <legend>人数上限</legend>
+              <div class="segmented" id="capacityPicker" role="group" aria-label="人数上限">
+                <button type="button" data-capacity="2">2 人</button>
+                <button type="button" data-capacity="4" class="is-active" aria-pressed="true">4 人</button>
+                <button type="button" data-capacity="6">6 人</button>
+                <button type="button" data-capacity="8">8 人</button>
+              </div>
+              <input id="maxPlayers" name="maxPlayers" type="hidden" value="4">
+            </fieldset>
+
+            <button class="btn btn-primary btn-block" id="createBtn" type="submit">
+              <span data-label>创建并进入</span>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </form>
+        </article>
+
+        <article class="panel join-panel">
+          <div class="panel-heading compact">
+            <span class="panel-icon alt">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M10 17l5-5-5-5M15 12H3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <div>
+              <p class="panel-kicker">JOIN A ROOM</p>
+              <h2>加入房间</h2>
+            </div>
+          </div>
+
+          <form id="joinForm" autocomplete="off">
+            <div class="field">
+              <label for="joinName">你的昵称</label>
+              <input id="joinName" name="joinName" type="text" maxlength="32" placeholder="例如：Bob" required>
+            </div>
+
+            <div class="field">
+              <label for="roomCode">房间码或邀请链接</label>
+              <input id="roomCode" name="roomCode" type="text" maxlength="256" placeholder="room_..." spellcheck="false" required>
+            </div>
+
+            <button class="btn btn-secondary btn-block" id="joinBtn" type="submit">
+              <span data-label>加入房间</span>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 12h16M14 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </form>
+
+          <p class="panel-tip">
+            <span class="tip-dot"></span>
+            没有房间码？让房主在房间页复制邀请链接给你。
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="view room-view" id="roomView" hidden>
+      <div class="room-breadcrumb">
+        <span>大厅</span>
+        <span class="crumb-sep">/</span>
+        <span class="crumb-current" id="crumbRoom">房间</span>
+        <span class="sync-badge"><span></span> 自动同步中</span>
+      </div>
+
+      <div class="room-banner panel">
+        <div class="room-banner-main">
+          <div class="room-eyebrow">
+            <span class="live-dot"></span>
+            WAITING ROOM
+          </div>
+          <h1 id="roomTitle">房间</h1>
+          <div class="room-meta">
+            <button class="code-chip" id="copyCodeInline" type="button" title="复制房间码">
+              <span id="roomCodeShort">room_...</span>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="8" y="8" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" stroke="currentColor" stroke-width="1.8"/>
+              </svg>
+            </button>
+            <span class="status-badge" id="roomStatus">等待中</span>
+            <span class="full-badge" id="fullBadge" hidden>房间已满</span>
+          </div>
+          <p class="room-hint" id="roomHint">把房间码发给朋友，等他们加入。</p>
+        </div>
+
+        <div class="capacity-card" id="capacityCard">
+          <div class="capacity-ring" id="capacityRing" style="--pct: 25">
+            <div class="capacity-ring-inner">
+              <strong id="playerCount">1</strong>
+              <span>/ <span id="maxPlayersLabel">4</span></span>
+            </div>
+          </div>
+          <div class="capacity-copy">
+            <span>当前玩家</span>
+            <small>容量上限 <b id="maxPlayersCopy">4</b> 人</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="room-grid">
+        <article class="panel players-panel">
+          <div class="section-heading">
+            <div>
+              <p class="panel-kicker">PLAYERS</p>
+              <h2>房间成员</h2>
+            </div>
+            <span class="member-count" id="memberCount">1 / 4</span>
+          </div>
+
+          <ul class="player-list" id="playerList" aria-live="polite"></ul>
+
+          <div class="waiting-note" id="waitingNote">
+            <span class="waiting-pulse"></span>
+            <span id="waitingText">还差 3 位玩家，分享房间码邀请队友。</span>
+          </div>
+        </article>
+
+        <aside class="side-stack">
+          <article class="panel invite-panel">
+            <p class="panel-kicker">INVITE</p>
+            <h2>邀请队友</h2>
+            <p class="muted">复制房间码，或直接发送邀请链接。</p>
+
+            <div class="code-box">
+              <code id="roomCodeFull">room_...</code>
+              <button type="button" id="copyCode" class="icon-btn" aria-label="复制房间码" title="复制房间码">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="8" y="8" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.8"/>
+                  <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" stroke="currentColor" stroke-width="1.8"/>
+                </svg>
+              </button>
+            </div>
+
+            <button class="btn btn-secondary btn-block" id="copyLink" type="button">
+              <span data-label>复制邀请链接</span>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M9.5 14.5 14.5 9.5M8 16l-1.5 1.5a3.54 3.54 0 0 1-5-5L5 9M16 8l1.5-1.5a3.54 3.54 0 0 1 5 5L19 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </article>
+
+          <article class="panel identity-panel">
+            <p class="panel-kicker">YOU</p>
+            <div class="identity-row">
+              <span class="avatar avatar-lg" id="myAvatar">A</span>
+              <div class="identity-copy">
+                <strong id="myName">Alice</strong>
+                <span id="myRole">房主</span>
+              </div>
+            </div>
+
+            <button class="btn btn-danger btn-block" id="leaveRoom" type="button">
+              <span data-label>退出房间</span>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M10 17l5-5-5-5M15 12H3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <p class="identity-note">房主退出后，房主会自动转移给最早加入的玩家；最后一人退出则房间解散。</p>
+          </article>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>RoomUp · Go + Gin + sync.RWMutex</span>
+    <span class="footer-sep">·</span>
+    <a href="https://github.com/rickywang153/game-room-server" target="_blank" rel="noreferrer">GitHub 源码</a>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <template id="playerRowTemplate">
+    <li class="player-row">
+      <span class="avatar" data-avatar></span>
+      <div class="player-copy">
+        <strong data-player-name></strong>
+        <span data-player-joined></span>
+      </div>
+      <div class="player-tags">
+        <span class="mini-badge owner" data-owner hidden>房主</span>
+        <span class="mini-badge you" data-you hidden>你</span>
+      </div>
+    </li>
+  </template>
+</body>
+</html>
