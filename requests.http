@@ -1,0 +1,56 @@
+@baseUrl = http://localhost:8080
+
+### 健康检查
+GET {{baseUrl}}/healthz
+
+### 创建房间（创建者自动加入）
+# @name createRoom
+POST {{baseUrl}}/api/v1/rooms
+Content-Type: application/json
+
+{
+  "name": "周末开黑房",
+  "maxPlayers": 4,
+  "ownerId": "player_1",
+  "ownerName": "Alice"
+}
+
+### 从创建响应中提取房间 ID
+@roomId = {{createRoom.response.body.$.room.id}}
+
+### 查询房间
+GET {{baseUrl}}/api/v1/rooms/{{roomId}}
+
+### 玩家 2 加入
+POST {{baseUrl}}/api/v1/rooms/{{roomId}}/join
+Content-Type: application/json
+
+{
+  "playerId": "player_2",
+  "playerName": "Bob"
+}
+
+### 玩家 3 加入（可用于观察满员错误）
+POST {{baseUrl}}/api/v1/rooms/{{roomId}}/join
+Content-Type: application/json
+
+{
+  "playerId": "player_3",
+  "playerName": "Carol"
+}
+
+### 玩家 2 退出
+POST {{baseUrl}}/api/v1/rooms/{{roomId}}/leave
+Content-Type: application/json
+
+{
+  "playerId": "player_2"
+}
+
+### 房主退出（房主自动转移）
+POST {{baseUrl}}/api/v1/rooms/{{roomId}}/leave
+Content-Type: application/json
+
+{
+  "playerId": "player_1"
+}

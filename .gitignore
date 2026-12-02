@@ -1,0 +1,19 @@
+# Build output
+/bin/
+*.exe
+*.test
+coverage.out
+coverage.html
+
+# Local toolchain downloaded for development
+/.tools/
+
+# Local environment
+.env
+.env.local
+
+# Editors
+.idea/
+.vscode/
+*.swp
+.DS_Store
